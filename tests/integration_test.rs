@@ -1166,17 +1166,30 @@ async fn test_inventory_structure_validation() {
 
 /// Start the HTTP playback proxy in playback mode with --passthrough flag
 async fn start_playback_proxy_with_passthrough(port: u16, inventory_dir: &Path) -> Result<Child> {
+    start_playback_proxy_with_args(
+        port,
+        inventory_dir,
+        &["--passthrough".to_string(), "--full-throttle".to_string()],
+    )
+    .await
+}
+
+/// Start the HTTP playback proxy in playback mode with extra flags
+async fn start_playback_proxy_with_args(
+    port: u16,
+    inventory_dir: &Path,
+    extra: &[String],
+) -> Result<Child> {
     let binary_path = get_binary_path();
 
-    let args = vec![
+    let mut args = vec![
         "playback".to_string(),
         "--port".to_string(),
         port.to_string(),
         "--inventory".to_string(),
         inventory_dir.to_string_lossy().to_string(),
-        "--passthrough".to_string(),
-        "--full-throttle".to_string(),
     ];
+    args.extend_from_slice(extra);
 
     let child = Command::new(&binary_path)
         .args(&args)
@@ -1311,6 +1324,114 @@ async fn test_passthrough_forwards_unmatched_requests() {
     static_server.shutdown();
 
     println!("Passthrough test completed successfully!");
+}
+
+#[tokio::test]
+async fn test_playback_request_log() {
+    ensure_binary_exists().await.expect("Binary not found");
+
+    let temp_dir = TempDir::new().expect("Failed to create temp directory");
+    let inventory_dir = temp_dir.path().join("inventory");
+    let log_path = temp_dir.path().join("artifacts/requests.jsonl");
+
+    let static_server = StaticServer::start()
+        .await
+        .expect("Failed to start static server");
+    let server_url = static_server.url();
+
+    // Record only the index page
+    let recording_proxy_port = find_free_port().expect("Failed to find free port");
+    let recording_proxy = start_recording_proxy(recording_proxy_port, &inventory_dir)
+        .await
+        .expect("Failed to start recording proxy");
+    let client = http_client_with_proxy(recording_proxy_port).await;
+    let response = client
+        .get(&server_url)
+        .send()
+        .await
+        .expect("Recording request failed");
+    assert!(response.status().is_success());
+    let _ = response.text().await;
+    stop_recording_proxy(recording_proxy).await;
+    static_server.shutdown();
+
+    let playback_proxy_port = find_free_port().expect("Failed to find free port");
+    let mut playback_proxy = start_playback_proxy_with_args(
+        playback_proxy_port,
+        &inventory_dir,
+        &[
+            "--full-throttle".to_string(),
+            "--request-log".to_string(),
+            log_path.to_string_lossy().to_string(),
+        ],
+    )
+    .await
+    .expect("Failed to start playback proxy with --request-log");
+
+    let playback_client = http_client_with_proxy(playback_proxy_port).await;
+
+    // 1. recorded
+    let response = playback_client.get(&server_url).send().await.unwrap();
+    assert!(response.status().is_success());
+    let _ = response.text().await;
+    // 2. same host, not recorded -> 404
+    let response = playback_client
+        .get(format!("{}/missing.js?cb=1", server_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 404);
+    // 3. POST with a body to a host that is not in the recording -> 502
+    let response = playback_client
+        .post("http://unrecorded.invalid/tr/")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body("id=42&ev=PageView")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 502);
+
+    let _ = playback_proxy.kill();
+    let _ = playback_proxy.wait();
+
+    let text = std::fs::read_to_string(&log_path).expect("request log must exist");
+    let lines: Vec<serde_json::Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("each line must be JSON"))
+        .collect();
+    assert_eq!(lines.len(), 3, "one line per request, got: {}", text);
+
+    assert_eq!(lines[0]["method"], "GET");
+    assert_eq!(lines[0]["matched"], true);
+    assert_eq!(lines[0]["served"], "recorded");
+    assert_eq!(lines[0]["status"], 200);
+    assert!(lines[0]["url"].as_str().unwrap().starts_with("http://"));
+    assert!(lines[0]["elapsedMs"].is_u64());
+
+    assert_eq!(lines[1]["matched"], false);
+    assert_eq!(lines[1]["served"], "miss");
+    assert_eq!(lines[1]["status"], 404);
+    assert!(
+        lines[1]["url"]
+            .as_str()
+            .unwrap()
+            .ends_with("/missing.js?cb=1")
+    );
+
+    assert_eq!(lines[2]["method"], "POST");
+    assert_eq!(lines[2]["url"], "http://unrecorded.invalid/tr/");
+    assert_eq!(lines[2]["served"], "no-origin");
+    assert_eq!(lines[2]["status"], 502);
+    assert_eq!(lines[2]["requestBody"]["head"], "id=42&ev=PageView");
+    assert_eq!(lines[2]["requestBody"]["size"], 17);
+    assert_eq!(
+        lines[2]["requestBody"]["contentType"],
+        "application/x-www-form-urlencoded"
+    );
+    assert_eq!(
+        lines[2]["requestBody"]["sha256"].as_str().unwrap().len(),
+        64
+    );
 }
 
 // Removed: test_http_shutdown - Control port functionality removed from system

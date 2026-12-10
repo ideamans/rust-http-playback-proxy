@@ -48,6 +48,9 @@ type PlaybackOptions struct {
 	InventoryDir string
 	FullThrottle bool // Optional: Disable timing control (TTFB and transfer speed) for fastest playback
 	Passthrough  bool // Optional: Forward unmatched requests to real servers instead of returning 404
+	// Optional: append one JSON line per request served to this file (--request-log).
+	// The file is appended to, not truncated. See RequestLogEntry.
+	RequestLog string
 }
 
 // getAvailablePort finds an available port by binding to port 0 and releasing it
@@ -218,6 +221,10 @@ func StartPlayback(opts PlaybackOptions) (*Proxy, error) {
 
 	if opts.Passthrough {
 		args = append(args, "--passthrough")
+	}
+
+	if opts.RequestLog != "" {
+		args = append(args, "--request-log", opts.RequestLog)
 	}
 
 	cmd := exec.CommandContext(ctx, binaryPath, args...)

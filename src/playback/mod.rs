@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 mod ghost_forwarder;
 mod proxy;
+pub mod request_log;
 mod signal_handler;
 mod tests;
 pub mod transaction;
@@ -25,6 +26,7 @@ pub async fn run_playback_mode(
     inventory_dir: PathBuf,
     full_throttle: bool,
     passthrough: bool,
+    request_log: Option<PathBuf>,
 ) -> Result<()> {
     let port = get_port_or_default(port)?;
 
@@ -35,6 +37,9 @@ pub async fn run_playback_mode(
     }
     if passthrough {
         println!("Passthrough mode: unmatched requests will be forwarded to real servers");
+    }
+    if let Some(path) = &request_log {
+        println!("Request log: {:?}", path);
     }
 
     // Load inventory
@@ -56,8 +61,14 @@ pub async fn run_playback_mode(
 
     println!("Created {} transactions", transactions.len());
 
-    proxy::start_playback_proxy::<RealFileSystem>(port, transactions, full_throttle, passthrough)
-        .await
+    proxy::start_playback_proxy::<RealFileSystem>(
+        port,
+        transactions,
+        full_throttle,
+        passthrough,
+        request_log,
+    )
+    .await
 }
 
 pub async fn load_inventory<F: FileSystem>(

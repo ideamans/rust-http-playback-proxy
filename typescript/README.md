@@ -69,6 +69,7 @@ async function playback() {
     inventoryDir: './inventory',
     fullThrottle: false, // Set true to disable timing control (TTFB and transfer speed)
     passthrough: true,   // Forward unmatched requests to real servers instead of 404
+    requestLog: './artifacts/requests.jsonl', // Optional: one JSON line per request served (RequestLogEntry)
   });
 
   console.log(`Playback proxy started on port ${proxy.port}`);
@@ -135,6 +136,7 @@ interface PlaybackOptions {
   inventoryDir?: string;   // Optional: Directory containing inventory (default: './inventory')
   fullThrottle?: boolean;  // Optional: Disable timing control (TTFB and transfer speed) for fastest playback
   passthrough?: boolean;   // Optional: Forward unmatched requests to real servers instead of 404
+  requestLog?: string;     // Optional: append one JSON line per request served to this file (RequestLogEntry)
 }
 ```
 

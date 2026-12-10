@@ -64,6 +64,12 @@ Two flags that change what the result means — do not pass them casually:
   returning 404. Convenient, but it reintroduces exactly the nondeterminism
   the tool exists to remove. If you use it, say so alongside the results.
 
+`--request-log <file>` does not change what is served: it appends one JSON
+line per request (`method`, `url`, `matched`, `served`, `status`, a body
+summary for POSTs). Use it to see what a page requested during the replay —
+for example to check that an edited page still sends the requests the
+original sent. The file is appended to: delete it before each run.
+
 ### What playback serves
 
 - A resource you have not touched is served **byte for byte as recorded**, in

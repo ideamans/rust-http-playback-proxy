@@ -161,6 +161,7 @@ func main() {
 - `Port` (int, optional): Port to listen on (default: 8080, will auto-search)
 - `InventoryDir` (string, optional): Directory containing inventory (default: ./inventory)
 - `FullThrottle` (bool, optional): Disable timing control (TTFB and transfer speed) for fastest playback
+- `RequestLog` (string, optional): Append one JSON line per request served to this file (`--request-log`). Each line decodes into `RequestLogEntry`
 - `Passthrough` (bool, optional): Forward unmatched requests to real servers instead of returning 404
 
 #### `Inventory`

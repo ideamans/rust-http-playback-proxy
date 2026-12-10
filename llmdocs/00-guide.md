@@ -75,6 +75,19 @@ http-playback-proxy playback -i ./inventory -p 18080
 
 Then point a browser or a measurement tool at that proxy.
 
+- `--request-log <file>` — append one JSON line per request answered:
+  `elapsedMs`, `method`, `url`, `matched`, `served`
+  (`recorded` / `miss` = host recorded but not this request, 404 /
+  `no-origin` = host not recorded, 502 / `passthrough` / `error`), `status`,
+  response `contentType`, and for requests with a body `requestBody`
+  (`size`, `sha256` of the first 16 MiB, `head` = first 1024 bytes as UTF-8,
+  `truncated`, `contentType`, `contentEncoding` — the head is not
+  decompressed). CONNECT is not logged. The file is **appended to, never
+  truncated**: delete it before each run when you want one log per run.
+  Use it to check what an edited page still requests — compare the log of
+  the original replay with the edited one (pagespeed-quest's
+  `psq requests compare` does this with normalisation)
+
 There is a third subcommand, `signal`, which is a hidden internal helper for
 Windows process control. It is not part of the workflow.
 
@@ -102,6 +115,8 @@ site does not.
 | shrinking a file does not shorten its transfer | the inventory has no `formatVersion` (recorded before 0.11) | record again |
 | a regenerated body is larger than the recorded one | compression levels differ from the origin's | expected for edited resources; unedited ones are served as recorded |
 | the recording is noisy or slow | third-party beacons | `-x` with a regex for them |
+| the request log holds several runs | `--request-log` appends | delete the file before each run |
+| two request logs differ in beacon URLs only | random / timestamp query parameters | normalise before comparing; do not compare raw URLs |
 | HTTPS pages fail to record | the browser does not trust the proxy CA | this is a MITM proxy; the client has to accept its certificate |
 
 ## What this CLI will not do

@@ -34,5 +34,6 @@ export type {
   Inventory,
   RecordingOptions,
   PlaybackOptions,
+  RequestLogEntry,
   ProxyMode,
 } from './types';
