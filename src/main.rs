@@ -56,8 +56,10 @@ async fn main() -> anyhow::Result<()> {
             inventory,
             full_throttle,
             passthrough,
+            request_log,
         } => {
-            playback::run_playback_mode(port, inventory, full_throttle, passthrough).await?;
+            playback::run_playback_mode(port, inventory, full_throttle, passthrough, request_log)
+                .await?;
         }
         Commands::Signal { pid, kind } => {
             let signal_kind = signal_sender::SignalKind::from_str(&kind)?;

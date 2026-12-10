@@ -13,6 +13,7 @@ Playback recorded HTTP traffic
 | `-i`, `--inventory` | `./inventory` | Inventory directory |
 | `--passthrough` | `false` | Forward unmatched requests to real servers instead of returning 404 |
 | `-p`, `--port` | — | Port to use for the proxy server (default: auto-detect from 18080) |
+| `--request-log` | — | Append one JSON line per request served (method, url, matched, status, body summary) to FILE |
 
 ## `http-playback-proxy recording`
 

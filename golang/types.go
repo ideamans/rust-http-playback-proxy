@@ -131,3 +131,25 @@ func GetResourceContentPath(inventoryDir string, resource *Resource) string {
 func GetInventoryPath(inventoryDir string) string {
 	return filepath.Join(inventoryDir, "index.json")
 }
+
+// RequestLogBody summarises a request body in the playback request log.
+type RequestLogBody struct {
+	Size            int    `json:"size"`
+	Sha256          string `json:"sha256"`                    // Hex SHA-256 of the body (first 16 MiB)
+	Head            string `json:"head"`                      // First 1024 bytes as UTF-8 (lossy)
+	Truncated       bool   `json:"truncated,omitempty"`       // Body was longer than 16 MiB
+	ContentType     string `json:"contentType,omitempty"`     // Request Content-Type
+	ContentEncoding string `json:"contentEncoding,omitempty"` // Request Content-Encoding (Head is not decoded)
+}
+
+// RequestLogEntry is one line of the playback request log (PlaybackOptions.RequestLog).
+type RequestLogEntry struct {
+	ElapsedMs   int64           `json:"elapsedMs"` // Milliseconds since the proxy started, when the request arrived
+	Method      string          `json:"method"`
+	URL         string          `json:"url"`     // Absolute URL as requested
+	Matched     bool            `json:"matched"` // True when the response came from the recording
+	Served      string          `json:"served"`  // recorded | miss | no-origin | passthrough | error
+	Status      int             `json:"status"`  // Status returned to the client
+	ContentType string          `json:"contentType,omitempty"`
+	RequestBody *RequestLogBody `json:"requestBody,omitempty"`
+}

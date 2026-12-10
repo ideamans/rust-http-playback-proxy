@@ -74,8 +74,35 @@ curl -L https://github.com/ideamans/rust-http-playback-proxy/releases/download/$
   --port 18080 \              # Proxy port (default: 18080, auto-search if occupied)
   --inventory ./my-session \  # Recorded data directory (default: ./inventory)
   --full-throttle \           # Disable timing control for fastest playback
-  --passthrough               # Forward unmatched requests to real servers instead of 404
+  --passthrough \             # Forward unmatched requests to real servers instead of 404
+  --request-log requests.jsonl  # Append one JSON line per request served (see below)
 ```
+
+#### Request log (`--request-log`)
+
+`--request-log <file>` appends one JSON object per request the playback proxy
+answers (JSON Lines). It records which requests the page made during a replay
+and what the proxy answered, so two replays — the original page and an edited
+one — can be compared request by request without a separate browser watching
+the network. CONNECT tunnels are not logged; the requests inside them are.
+
+```json
+{"elapsedMs":412,"method":"POST","url":"https://www.facebook.com/tr/","matched":false,"served":"no-origin","status":502,"requestBody":{"size":1834,"sha256":"…","head":"id=123&ev=PageView&…","contentType":"application/x-www-form-urlencoded"}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `elapsedMs` | milliseconds since the proxy started, when the request arrived |
+| `method`, `url` | the request as the browser made it (absolute URL with query) |
+| `matched` | `true` when the response came from the recording |
+| `served` | `recorded`, `miss` (host recorded, request not: 404), `no-origin` (host not recorded: 502), `passthrough`, `error` |
+| `status` | status returned to the client |
+| `contentType` | response `Content-Type` |
+| `requestBody` | only when the request had a body: `size`, hex `sha256` (first 16 MiB), `head` (first 1024 bytes as UTF-8), `truncated`, `contentType`, `contentEncoding` (the head is not decompressed) |
+
+Lines are flushed one by one, so a proxy stopped with a signal leaves a
+complete file. The file is appended to and never truncated: delete it before a
+run if you want one log per run.
 
 **Playback workflow:**
 1. Start proxy: `./http-playback-proxy playback --inventory ./my-session`
@@ -259,6 +286,7 @@ async function playback() {
     inventoryDir: './inventory',
     fullThrottle: false, // Set true to disable timing control
     passthrough: true,   // Forward unmatched requests to real servers
+    requestLog: './artifacts/requests.jsonl', // Optional: one JSON line per request served
   });
 
   console.log(`Playback proxy started on port ${proxy.port}`);

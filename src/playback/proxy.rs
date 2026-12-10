@@ -1,4 +1,6 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
+use std::path::PathBuf;
+use std::sync::Arc;
 use tracing::{error, info};
 
 use crate::ghost_server::GhostServerPool;
@@ -6,6 +8,7 @@ use crate::traits::FileSystem;
 use crate::types::Transaction;
 
 use super::ghost_forwarder::GhostForwarder;
+use super::request_log::RequestLog;
 use hudsucker::{
     Proxy as HudsuckerProxy,
     certificate_authority::RcgenAuthority,
@@ -18,6 +21,7 @@ pub async fn start_playback_proxy<F: FileSystem + 'static>(
     transactions: Vec<Transaction>,
     full_throttle: bool,
     passthrough: bool,
+    request_log: Option<PathBuf>,
 ) -> Result<()> {
     info!("Starting playback mode with Ghost Server Pool architecture");
 
@@ -54,7 +58,16 @@ pub async fn start_playback_proxy<F: FileSystem + 'static>(
     let ca = RcgenAuthority::new(issuer, 1_000, aws_lc_rs::default_provider());
 
     // Create the forwarding handler with routing table
-    let handler = GhostForwarder::new(routing_table, passthrough);
+    let request_log = match request_log {
+        Some(path) => {
+            let log = RequestLog::open(&path)
+                .with_context(|| format!("Failed to open the request log {:?}", path))?;
+            info!("Writing the request log to {:?}", path);
+            Some(Arc::new(log))
+        }
+        None => None,
+    };
+    let handler = GhostForwarder::new(routing_table, passthrough, request_log);
 
     // Build the proxy with standard TLS configuration
     let crypto_provider = aws_lc_rs::default_provider();

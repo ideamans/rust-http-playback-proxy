@@ -74,8 +74,22 @@ curl -L https://github.com/ideamans/rust-http-playback-proxy/releases/download/$
   --port 18080 \              # プロキシポート (デフォルト: 18080、使用中なら自動検索)
   --inventory ./my-session \  # 録画データディレクトリ (デフォルト: ./inventory)
   --full-throttle \           # タイミング制御を無効にして最速で再生
-  --passthrough               # 未記録のリクエストを実サーバーに転送 (404の代わり)
+  --passthrough \             # 未記録のリクエストを実サーバーに転送 (404の代わり)
+  --request-log requests.jsonl  # 受けたリクエストを1行1 JSONで追記（下記）
 ```
+
+#### リクエストログ（`--request-log`）
+
+`--request-log <file>` を付けると、再生プロキシが応答したリクエストを1件ごとに1行の JSON（JSON Lines）で追記します。
+再生中にページがどんなリクエストを送り、プロキシが何を返したかが残るので、元のページと編集したページの再生を
+別のブラウザでネットワークを監視せずにリクエスト単位で比べられます。CONNECT は記録せず、トンネルの中のリクエストを記録します。
+
+主な項目: `elapsedMs`（プロキシ起動からの ms）、`method`、`url`、`matched`（録画から返したか）、
+`served`（`recorded` / `miss`＝ホストは録画にあるがリクエストが無い 404 / `no-origin`＝ホストが録画に無い 502 / `passthrough` / `error`）、
+`status`、`contentType`（応答）、`requestBody`（本文があるときだけ。`size`・`sha256`（先頭 16 MiB）・`head`（先頭 1024 バイト）・
+`truncated`・`contentType`・`contentEncoding`。`head` は展開しない）。
+
+1行ごとにフラッシュするので、シグナルで止めても欠けません。ファイルは追記で、切り詰めません。1回の再生ごとに分けたいときは事前に消してください。
 
 **再生の流れ:**
 1. プロキシ起動: `./http-playback-proxy playback --inventory ./my-session`
@@ -259,6 +273,7 @@ async function playback() {
     inventoryDir: './inventory',
     fullThrottle: false, // trueにするとタイミング制御を無効化
     passthrough: true,   // 未記録のリクエストを実サーバーに転送
+    requestLog: './artifacts/requests.jsonl', // 任意: 受けたリクエストを1行1 JSONで記録
   });
 
   console.log(`Playback proxy started on port ${proxy.port}`);

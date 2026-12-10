@@ -332,6 +332,11 @@ export async function startPlayback(options: PlaybackOptions): Promise<Proxy> {
     args.push('--passthrough');
   }
 
+  // Add request log
+  if (options.requestLog) {
+    args.push('--request-log', options.requestLog);
+  }
+
   // Start the process
   const spawnOptions: any = {
     stdio: ['ignore', 'inherit', 'inherit'],
